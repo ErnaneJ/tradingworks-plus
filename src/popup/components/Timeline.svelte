@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { DayInterval, PunchEntry } from '../../lib/storage/schema';
-  import { formatDurationHM, minutesToTime } from '../../lib/domain/time';
+  import { clockAt, formatDurationHM, minutesToTime } from '../../lib/domain/time';
   import { settingsStore } from '../../lib/storage/stores';
 
   export let intervals: DayInterval[];
@@ -13,11 +13,6 @@
 
   let ticksWidth = 0;
 
-  function currentMinutes(): number {
-    const now = new Date();
-    return now.getHours() * 60 + now.getMinutes();
-  }
-
   function parseTime(time: string): number {
     const [h, m] = time.split(':').map(Number);
     return h * 60 + m;
@@ -28,16 +23,16 @@
   }
 
   /** End of an interval in minutes since midnight; falls back to duration, then to the current time for an interval still in progress. */
-  function endMinutes(interval: DayInterval): number {
+  function endMinutes(interval: DayInterval, now: number): number {
     if (interval.end) return parseTime(interval.end);
     if (interval.durationMinutes !== null) return startMinutes(interval) + interval.durationMinutes;
-    return currentMinutes();
+    return now;
   }
 
   /** Duration for a still-open interval (no end, no known duration): minutes elapsed since its start, so it doesn't read as a false 00h00. */
-  function liveDuration(interval: DayInterval): number {
+  function liveDuration(interval: DayInterval, now: number): number {
     if (interval.durationMinutes !== null) return interval.durationMinutes;
-    const elapsed = currentMinutes() - startMinutes(interval);
+    const elapsed = now - startMinutes(interval);
     return elapsed >= 0 ? elapsed : 0;
   }
 
@@ -45,14 +40,14 @@
   $: plannedMinutes = $settingsStore.dailyRequiredWorkMinutes + $settingsStore.breakDurationMinutes;
 
   $: windowBounds = (() => {
+    const now = clockAt(new Date(), $settingsStore.timeZone).minutes;
     if (intervals.length === 0) {
-      const start = currentMinutes();
-      return { start, end: Math.min(start + plannedMinutes, DAY_MINUTES) };
+      return { start: now, end: Math.min(now + plannedMinutes, DAY_MINUTES), now };
     }
     const start = Math.min(...intervals.map(startMinutes));
-    const rawEnd = Math.max(...intervals.map(endMinutes));
+    const rawEnd = Math.max(...intervals.map((interval) => endMinutes(interval, now)));
     const end = Math.min(Math.max(rawEnd, start + plannedMinutes), DAY_MINUTES);
-    return { start, end };
+    return { start, end, now };
   })();
 
   $: windowMinutes = Math.max(windowBounds.end - windowBounds.start, 1);
@@ -60,8 +55,8 @@
   $: segments = intervals.map((interval) => ({
     ...interval,
     leftPct: ((startMinutes(interval) - windowBounds.start) / windowMinutes) * 100,
-    widthPct: Math.max(((endMinutes(interval) - startMinutes(interval)) / windowMinutes) * 100, 1.2),
-    tooltip: formatDurationHM(liveDuration(interval)),
+    widthPct: Math.max(((endMinutes(interval, windowBounds.now) - startMinutes(interval)) / windowMinutes) * 100, 1.2),
+    tooltip: formatDurationHM(liveDuration(interval, windowBounds.now)),
   }));
 
   /**

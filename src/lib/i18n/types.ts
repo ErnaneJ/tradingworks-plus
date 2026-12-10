@@ -77,6 +77,9 @@ export interface Dictionary {
     tabAbout: string;
     languageLabel: string;
     languageHint: string;
+    timeZoneLabel: string;
+    timeZoneHint: string;
+    timeZoneDevice: string;
     themeLabel: string;
     themeHint: string;
     themeLight: string;

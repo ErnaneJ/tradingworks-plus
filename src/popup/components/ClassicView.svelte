@@ -1,29 +1,28 @@
 <script lang="ts">
   import type { DayInterval } from '../../lib/storage/schema';
-  import { formatDurationHMm, minutesToTime } from '../../lib/domain/time';
+  import { clockAt, formatDurationHMm, minutesToTime, timeToMinutes } from '../../lib/domain/time';
   import { t, locale } from '../../lib/i18n';
+  import { settingsStore } from '../../lib/storage/stores';
 
   export let intervals: DayInterval[];
   export let workedMinutes: number;
   export let breakMinutes: number;
   export let lastUpdatedAt: number | null;
 
+  $: timeZone = $settingsStore.timeZone;
+  $: currentMinutes = clockAt(new Date(lastUpdatedAt ?? Date.now()), timeZone).minutes;
+
   /** Duration for a still-open interval (no end, no known duration): minutes elapsed since its start, so it doesn't read as a false "00h00m". */
-  function liveDuration(interval: DayInterval): number {
+  function liveDuration(interval: DayInterval, now: number): number {
     if (interval.durationMinutes !== null) return interval.durationMinutes;
-    const [h, m] = interval.start.split(':').map(Number);
-    const now = new Date();
-    const elapsed = now.getHours() * 60 + now.getMinutes() - (h * 60 + m);
-    return elapsed >= 0 ? elapsed : 0;
+    return Math.max(now - (timeToMinutes(interval.start) ?? now), 0);
   }
 
   /** "27 de julho, 21:47:11"-style absolute timestamp, formatted per the active locale. */
   $: timestamp = lastUpdatedAt
     ? [
-        new Intl.DateTimeFormat($locale, { day: 'numeric', month: 'long' }).format(lastUpdatedAt),
-        new Intl.DateTimeFormat($locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(
-          lastUpdatedAt,
-        ),
+        new Intl.DateTimeFormat($locale, { day: 'numeric', month: 'long', timeZone: timeZone || undefined }).format(lastUpdatedAt),
+        clockAt(new Date(lastUpdatedAt), timeZone).time,
       ].join(', ')
     : '';
 </script>
@@ -43,11 +42,11 @@
           <tr>
             <td>{interval.start}</td>
             <td>{interval.end ?? '…'}</td>
-            <td>{formatDurationHMm(liveDuration(interval))}</td>
+            <td>{formatDurationHMm(liveDuration(interval, currentMinutes))}</td>
           </tr>
         {:else}
           <tr class="pause-row">
-            <td colspan="3">{$t('popup.classicPauseLabel', { duration: formatDurationHMm(liveDuration(interval)) })}</td>
+            <td colspan="3">{$t('popup.classicPauseLabel', { duration: formatDurationHMm(liveDuration(interval, currentMinutes)) })}</td>
           </tr>
         {/if}
       {/each}

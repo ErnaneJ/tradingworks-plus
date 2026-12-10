@@ -35,6 +35,8 @@ export type NotificationChannelSettings = Record<NotificationChannel, boolean>;
 
 export interface Settings {
   locale: Locale;
+  /** IANA time zone used by TradingWorks, or an empty string for device time. */
+  timeZone: string;
   theme: Theme;
   popupLayout: PopupLayout;
   extensionEnabled: boolean;
@@ -68,6 +70,7 @@ export const NOTIFICATION_EVENT_KINDS = [
 
 export const DEFAULT_SETTINGS: Settings = {
   locale: 'en',
+  timeZone: '',
   theme: 'system',
   popupLayout: 'standard',
   extensionEnabled: true,

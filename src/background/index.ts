@@ -1,5 +1,6 @@
 import { computeIntervals, computeStatus, inferPunchKinds, sumMinutes } from '../lib/domain/attendance';
 import { computeBadge } from '../lib/domain/badge';
+import { clockAt } from '../lib/domain/time';
 import type { ClockInOutSnapshot } from '../lib/tw/client';
 import { detectDailyAlertEvents, detectEvents } from '../lib/notify/events';
 import { dispatchEvents } from '../lib/notify/dispatch';
@@ -29,15 +30,6 @@ const POLL_HISTORY_ALARM = 'poll-history';
 const HISTORY_PERIOD_MINUTES = 15;
 
 const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen/index.html';
-
-function todayKey(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function nowMinutes(): number {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
-}
 
 function resolveField<T>(result: FieldResult<T> | undefined, previous: T): T {
   return result?.ok ? result.data : previous;
@@ -131,11 +123,12 @@ async function runFastPoll(clockInOutOverride?: ClockInOutSnapshot): Promise<voi
   }
 
   const punches = inferPunchKinds(clockInOut.punchTimes);
-  const now = nowMinutes();
-  const provisionalIntervals = computeIntervals(punches, now, false);
+  const now = new Date();
+  const clock = clockAt(now, settings.timeZone);
+  const provisionalIntervals = computeIntervals(punches, clock.minutes, false);
   const workedMinutesSoFar = sumMinutes(provisionalIntervals, 'worked');
   const status = computeStatus(punches, clockInOut.statusLabel, workedMinutesSoFar, settings.dailyRequiredWorkMinutes);
-  const intervals = computeIntervals(punches, now, status === 'finished');
+  const intervals = computeIntervals(punches, clock.minutes, status === 'finished');
   const workedMinutes = sumMinutes(intervals, 'worked');
   const breakMinutes = sumMinutes(intervals, 'break');
 
@@ -150,14 +143,14 @@ async function runFastPoll(clockInOutOverride?: ClockInOutSnapshot): Promise<voi
     userName: home?.userName ?? previous.userName,
     userPhotoUrl: home?.userPhotoUrl ?? previous.userPhotoUrl,
     attendanceAlerts: home?.alerts ?? previous.attendanceAlerts,
-    lastUpdatedAt: Date.now(),
+    lastUpdatedAt: now.getTime(),
     lastError: null,
   };
 
   await setInStorage(STATE_KEY, next);
 
   const ledger = await getFromStorage<DispatchLedger>(DISPATCH_LEDGER_KEY, DEFAULT_DISPATCH_LEDGER);
-  const { events, ledger: nextLedger } = detectEvents(previous, next, ledger, settings, todayKey());
+  const { events, ledger: nextLedger } = detectEvents(previous, next, ledger, settings, clock.dateKey);
   if (events.length > 0) {
     await dispatchEvents(events, settings, translatorFor(settings.locale));
   }
@@ -195,7 +188,8 @@ async function runHistoryPoll(): Promise<void> {
   await setInStorage(STATE_KEY, next);
 
   const ledger = await getFromStorage<DispatchLedger>(DISPATCH_LEDGER_KEY, DEFAULT_DISPATCH_LEDGER);
-  const { events, ledger: nextLedger } = detectDailyAlertEvents(next, ledger, todayKey(), nowMinutes());
+  const clock = clockAt(new Date(), settings.timeZone);
+  const { events, ledger: nextLedger } = detectDailyAlertEvents(next, ledger, clock.dateKey, clock.minutes);
   if (events.length > 0) {
     await dispatchEvents(events, settings, translatorFor(settings.locale));
   }
