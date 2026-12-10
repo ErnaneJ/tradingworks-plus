@@ -8,6 +8,7 @@
 
   const LOCALE_NAMES: Record<Locale, string> = { en: 'English', 'pt-BR': 'Português (BR)', es: 'Español' };
   const THEMES: Theme[] = ['system', 'light', 'dark'];
+  const TIME_ZONES = Intl.supportedValuesOf('timeZone');
 
   function updateSetting<K extends keyof typeof $settingsStore>(key: K, value: (typeof $settingsStore)[K]) {
     settingsStore.update((current) => ({ ...current, [key]: value }));
@@ -38,6 +39,20 @@
   <select value={$settingsStore.locale} on:change={handleLocaleChange}>
     {#each SUPPORTED_LOCALES as code}
       <option value={code}>{LOCALE_NAMES[code]}</option>
+    {/each}
+  </select>
+</FieldRow>
+
+<FieldRow label={$t('options.timeZoneLabel')} hint={$t('options.timeZoneHint')}>
+  <select
+    aria-label={$t('options.timeZoneLabel')}
+    value={$settingsStore.timeZone}
+    on:change={(event) => updateSetting('timeZone', event.currentTarget.value)}
+  >
+    <option value="">{$t('options.timeZoneDevice')}</option>
+    <option value="UTC">UTC</option>
+    {#each TIME_ZONES as timeZone (timeZone)}
+      <option value={timeZone}>{timeZone}</option>
     {/each}
   </select>
 </FieldRow>

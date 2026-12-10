@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { clockAt } from '../../lib/domain/time';
   import { t } from '../../lib/i18n';
+  import { settingsStore } from '../../lib/storage/stores';
 
   export let size: 'large' | 'medium' | 'small' = 'large';
 
@@ -10,9 +12,7 @@
   }, 1000);
   onDestroy(() => clearInterval(timer));
 
-  $: hh = String(now.getHours()).padStart(2, '0');
-  $: mm = String(now.getMinutes()).padStart(2, '0');
-  $: ss = String(now.getSeconds()).padStart(2, '0');
+  $: [hh, mm, ss] = clockAt(now, $settingsStore.timeZone).time.split(':');
 </script>
 
 <div class="clock" class:medium={size === 'medium'} class:small={size === 'small'} aria-label={$t('popup.currentTimeLabel')}>

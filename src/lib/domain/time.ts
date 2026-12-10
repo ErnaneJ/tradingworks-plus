@@ -1,3 +1,25 @@
+export function clockAt(instant: Date, timeZone: string) {
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timeZone || undefined,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const { year, month, day, hour, minute, second } = Object.fromEntries(
+    formatter.formatToParts(instant).map(({ type, value }) => [type, value]),
+  );
+
+  return {
+    dateKey: `${year}-${month}-${day}`,
+    time: `${hour}:${minute}:${second}`,
+    minutes: Number(hour) * 60 + Number(minute),
+  };
+}
+
 /** Parses "HH:mm" (or "HH:mm:ss") into total minutes since midnight. */
 export function timeToMinutes(time: string): number | null {
   const match = /^(\d{1,2}):(\d{2})/.exec(time.trim());

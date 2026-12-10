@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import type { TrackedState } from '../../lib/storage/schema';
   import { settingsStore } from '../../lib/storage/stores';
-  import { minutesToTime, formatDurationHMm } from '../../lib/domain/time';
+  import { clockAt, minutesToTime, formatDurationHMm } from '../../lib/domain/time';
   import StatusPill from '../components/StatusPill.svelte';
   import PunchButton from '../components/PunchButton.svelte';
 
@@ -52,7 +52,7 @@
 
   $: firstPunchTime = state.punches[0]?.time ?? null;
   $: lastPunchTime = state.punches[state.punches.length - 1]?.time ?? null;
-  $: liveTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  $: liveTime = clockAt(now, $settingsStore.timeZone).time.slice(0, 5);
   $: endLabel = state.status === 'finished' ? lastPunchTime : liveTime;
   $: tooltip = firstPunchTime && endLabel ? `${firstPunchTime} - ${endLabel} (${formatDurationHMm(state.workedMinutes)})` : null;
 </script>
